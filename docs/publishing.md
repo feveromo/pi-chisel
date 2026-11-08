@@ -14,7 +14,7 @@ npm ci --ignore-scripts
 npm run validate
 ```
 
-`validate` ends by installing the packed plugin into an isolated OMP 18.4.0 and
+`validate` ends by installing the packed plugin into an isolated OMP 18.18.2 and
 driving it through the terminal smoke test. Run `npm run smoke:configured` too
 when this checkout is linked into your own OMP.
 

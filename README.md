@@ -28,7 +28,7 @@ To install from Git instead, use `pi install git:github.com/feveromo/pi-chisel@p
 
 ### OMP
 
-A separate build for [OMP](https://omp.sh) (oh-my-pi) lives on the `main` branch and is published as `omp-chisel`. It's tested on OMP 18.4.0; later versions may work but aren't tested. Set up a model with `/login` or `/model`, then:
+A separate build for [OMP](https://omp.sh) (oh-my-pi) lives on the `main` branch and is published as `omp-chisel`. It's tested on OMP 18.18.2; later versions may work but aren't tested. Set up a model with `/login` or `/model`, then:
 
 ```bash
 omp plugin install omp-chisel
@@ -185,7 +185,7 @@ npm run validate
 
 ### OMP build
 
-You need Bun 1.3.14 or newer, npm, OMP 18.4.0, and Python 3.
+You need Bun 1.3.14 or newer, npm, OMP 18.18.2, and Python 3.
 
 ```bash
 git clone https://github.com/feveromo/pi-chisel.git
