@@ -12,21 +12,14 @@ import {
 	type SimpleStreamOptions,
 	unregisterCustomApis,
 } from "@oh-my-pi/pi-ai";
-import type {
-	ExtensionContext,
-	SessionEntry,
-	Theme,
-} from "@oh-my-pi/pi-coding-agent";
-import type { Component, TUI } from "@oh-my-pi/pi-tui";
+import type { ExtensionRows, ExtensionUiHost } from "@oh-my-pi/pi-coding-agent";
 import {
 	DEFAULT_OPTIMIZER_CONFIG,
 	type OptimizerConfigStore,
 } from "../src/config.ts";
+import type { ExtensionContext, SessionEntry, Theme } from "../src/host.ts";
 import type { InvocationHandle } from "../src/overlay.ts";
 import { OptimizerState } from "../src/state.ts";
-import { ContextInspector } from "../src/ui/context.ts";
-import { PromptOptimizationLoader } from "../src/ui/loader.ts";
-import { PromptReviewComponent } from "../src/ui/review.ts";
 import { runOptimizationWorkflow } from "../src/workflow.ts";
 
 const API = "chisel-workflow-test-api";
@@ -142,11 +135,11 @@ async function harness(
 		getApiKeyAndHeaders: async () => ({ ok: true }),
 		getProviderAuth: async () => undefined,
 	};
-	const tui = {
+	const ui: ExtensionUiHost = {
 		requestRender() {},
-		requestComponentRender() {},
-		terminal: { rows: 42 },
-	} as unknown as TUI;
+		size: () => ({ columns: 120, rows: 42 }),
+		suspend: (run) => run(),
+	};
 	const ctx = {
 		cwd,
 		hasUI: true,
@@ -168,36 +161,35 @@ async function harness(
 			editor: async () => feedback.shift(),
 			custom: async (
 				factory: (
-					tui: TUI,
+					ui: ExtensionUiHost,
 					theme: Theme,
 					keys: unknown,
 					done: (result: unknown) => void,
-				) => Component & { dispose?: () => void },
+				) => ExtensionRows,
 			) => {
-				let done!: (result: unknown) => void;
-				const result = new Promise((resolve) => {
-					done = resolve;
-				});
-				const component = factory(tui, theme, {}, done);
-				if (!(component instanceof PromptOptimizationLoader)) {
-					const kind =
-						component instanceof PromptReviewComponent
-							? "review"
-							: component instanceof ContextInspector
-								? "context"
-								: "choice";
+				const { promise: result, resolve: done } =
+					Promise.withResolvers<unknown>();
+				const view = factory(ui, theme, {}, done);
+				const screen = view.render(82).join("\n");
+				if (!screen.includes("Chisel · working")) {
+					const kind = screen.includes("Fresh off the Chisel")
+						? "review"
+						: screen.includes("Chisel · before sending") ||
+								screen.includes("Chisel · context for the next pass")
+							? "context"
+							: "choice";
 					const step = steps.shift();
 					expect(step?.kind).toBe(kind);
-					step?.check?.(component.render(82).join("\n"));
+					step?.check?.(screen);
 					for (const key of step?.keys ?? []) {
-						component.handleInput?.(key);
-						component.render(82);
+						view.handleInput?.(key);
+						view.render(82);
 					}
 				}
 				try {
 					return await result;
 				} finally {
-					component.dispose?.();
+					view.dispose?.();
 				}
 			},
 		},

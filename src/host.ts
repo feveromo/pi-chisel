@@ -1,8 +1,9 @@
 // Host boundary for the OMP build (branch `main`).
 //
-// Every other file in src/ is shared byte-for-byte with the native Pi build on
-// `pi`. Keep host package imports and host-specific behavior in this file so
-// shared changes can be copied between branches unchanged.
+// Every other file in src/ except host-tui.ts is shared byte-for-byte with the
+// native Pi build on `pi`. Keep host package imports and host-specific behavior
+// here (and in host-tui.ts, this build's widget layer) so shared changes can be
+// copied between branches unchanged.
 import {
 	type Api,
 	type AssistantMessageEventStream,
@@ -12,19 +13,21 @@ import {
 	streamSimple,
 	type UserMessage,
 } from "@oh-my-pi/pi-ai";
-import {
-	type ExtensionContext,
-	getSelectListTheme,
-	type ModelRegistry,
-	type SessionEntry,
-	type Theme,
+import type {
+	ExtensionContext,
+	KeybindingsConfig,
+	ModelRegistry,
+	SessionEntry,
+	ExtensionTheme as Theme,
 } from "@oh-my-pi/pi-coding-agent";
 import {
 	CancellableLoader,
+	type Component,
+	type Focusable,
 	type SelectListTheme,
 	type TUI,
 	truncateToWidth,
-} from "@oh-my-pi/pi-tui";
+} from "./host-tui.ts";
 
 export type {
 	Api,
@@ -34,15 +37,18 @@ export type {
 	Model,
 	UserMessage,
 } from "@oh-my-pi/pi-ai";
+/** The theme OMP hands extension views: pi-tui's theme plus `bold` and friends. */
+export type { ExtensionTheme as Theme } from "@oh-my-pi/pi-coding-agent";
 export {
 	type ExtensionAPI,
 	type ExtensionCommandContext,
 	type ExtensionContext,
 	getAgentDir,
-	getSettingsListTheme,
+	type Keybinding,
+	type KeybindingsConfig,
+	type KeyId,
 	type ModelRegistry,
 	type SessionEntry,
-	type Theme,
 } from "@oh-my-pi/pi-coding-agent";
 export {
 	type Component,
@@ -51,10 +57,8 @@ export {
 	type Focusable,
 	fuzzyFilter,
 	getKeybindings,
+	getSettingsListTheme,
 	Input,
-	type Keybinding,
-	type KeybindingsConfig,
-	type KeyId,
 	matchesKey,
 	type SelectItem,
 	SelectList,
@@ -66,7 +70,7 @@ export {
 	truncateToWidth,
 	visibleWidth,
 	wrapTextWithAnsi,
-} from "@oh-my-pi/pi-tui";
+} from "./host-tui.ts";
 
 export const HOST_NAME = "OMP";
 
@@ -101,13 +105,77 @@ export function truncateLine(text: string, width: number): string {
 
 export function selectListTheme(theme: Theme): SelectListTheme {
 	return {
-		...getSelectListTheme(),
 		selectedPrefix: (text) => theme.fg("accent", text),
 		selectedText: (text) => theme.fg("accent", text),
 		description: (text) => theme.fg("muted", text),
 		scrollInfo: (text) => theme.fg("dim", text),
 		noMatch: (text) => theme.fg("warning", text),
 	};
+}
+
+/** The host keymap as an overlay sees it. */
+export interface OverlayKeybindings {
+	/** Every action's effective chords, user overrides applied. */
+	resolvedBindings(): KeybindingsConfig;
+}
+
+export type OverlayFactory<T> = (
+	tui: TUI,
+	theme: Theme,
+	keybindings: OverlayKeybindings,
+	done: (result: T) => void,
+) => Component;
+
+/** Wider overlays make prompt text harder to read, not easier. */
+const OVERLAY_MAX_COLUMNS = 100;
+const OVERLAY_MIN_COLUMNS = 52;
+
+/**
+ * Show one of Chisel's framed views over the transcript with keyboard focus,
+ * resolving with what it passes to `done`. OMP draws extension overlays the
+ * full terminal width, so the frame is centred at 72% of the terminal, capped
+ * for readability.
+ */
+export function openOverlay<T>(
+	ctx: Pick<ExtensionContext, "ui">,
+	factory: OverlayFactory<T>,
+): Promise<T> {
+	return ctx.ui.custom<T>(
+		(ui, theme, keybindings, done) => {
+			const tui: TUI = {
+				requestRender: () => ui.requestRender(),
+				terminal: {
+					get rows() {
+						return ui.size().rows;
+					},
+					get columns() {
+						return ui.size().columns;
+					},
+				},
+			};
+			const view = factory(tui, theme, keybindings, done);
+			if ("focused" in view) (view as Component & Focusable).focused = true;
+			return {
+				render(width: number): string[] {
+					const frame = Math.min(
+						width,
+						Math.max(
+							OVERLAY_MIN_COLUMNS,
+							Math.min(
+								OVERLAY_MAX_COLUMNS,
+								Math.floor(ui.size().columns * 0.72),
+							),
+						),
+					);
+					const indent = " ".repeat(Math.floor((width - frame) / 2));
+					return view.render(frame).map((row) => `${indent}${row}`);
+				},
+				handleInput: (data: string) => view.handleInput?.(data),
+				dispose: () => view.dispose?.(),
+			};
+		},
+		{ overlay: true },
+	);
 }
 
 export function createProgressLoader(

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Theme } from "@oh-my-pi/pi-coding-agent";
-import type { TUI } from "@oh-my-pi/pi-tui";
+import type { Theme, TUI } from "../src/host.ts";
 import type { ContextSource } from "../src/request-builder.ts";
 import { ContextInspector } from "../src/ui/context.ts";
 

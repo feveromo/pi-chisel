@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Theme } from "@oh-my-pi/pi-coding-agent";
-import { visibleWidth } from "@oh-my-pi/pi-tui";
+import { type Theme, visibleWidth } from "../src/host.ts";
 import {
 	overlayFrame,
 	sanitizeForDisplay,

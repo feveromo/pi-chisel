@@ -2,7 +2,7 @@
 
 This document covers Pi Chisel's secondary OMP integration. The native Pi implementation and its verified Pi-specific architecture are maintained on the [`pi` branch](https://github.com/feveromo/pi-chisel/tree/pi).
 
-The OMP integration is tested against OMP `18.18.2`. Source references below are relative to `node_modules/@oh-my-pi/pi-coding-agent` unless another package is named.
+The OMP integration is tested against OMP `19.2.0`. Source references below are relative to `node_modules/@oh-my-pi/pi-coding-agent` unless another package is named.
 
 ## Plugin discovery and lifetime
 
@@ -31,14 +31,16 @@ The shortcut captures the editor text without submitting it. The slash-command f
 
 ## Native temporary UI
 
-`ctx.ui.custom()` temporarily gives an extension component focus. Chisel uses OMP's overlay compositor rather than replacing the chat layout or installing a widget.
+`ctx.ui.custom(factory, { overlay: true })` temporarily gives an extension view focus. Chisel uses OMP's overlay compositor rather than replacing the chat layout or installing a widget. Every view opens through `openOverlay()` in `src/host.ts`, which hands the shared components a `TUI` (`requestRender()` and the terminal size) and returns them to OMP as a `{ render, handleInput, dispose }` rows object.
 
-The UI is built from canonical OMP exports:
+OMP 19.2 replaced pi-tui's component library with reactive nodes, so the row widgets the shared UI uses live in `src/host-tui.ts`, built on OMP's own exports:
 
-- `@oh-my-pi/pi-tui`: `Container`, `Text`, `Input`, `SelectList`, `SettingsList`, `CancellableLoader`, printable-key decoding, matching, and truncation.
-- `@oh-my-pi/pi-coding-agent`: `Theme`, extension context types, model registry types, and settings-list theming.
+- `@oh-my-pi/pi-tui`: the input decoder (`driver/input/decoder`) behind key matching and printable-key decoding, `text/width` truncation and wrapping, and the active theme for settings-list styling.
+- `@oh-my-pi/pi-coding-agent`: the session `KeybindingsManager`, `canonicalKeyId`, `utils/fuzzy`, the `ExtensionTheme` views receive, extension context types, and model registry types.
 
-All views are transient and share one rounded frame (`src/ui/frame.ts`) with the title set into the top border, capped at 100 columns so prompt text stays readable. Generation shows **Chisel · working**; review shows **Fresh off the Chisel**; replacement shows **Chiseled draft ready**. Escape reaches the focused component, aborts the provider stream, and resolves the custom UI call without changing the editor.
+On top of those, `host-tui.ts` provides `Container`, `Text`, `Spacer`, `Input`, `SelectList`, `SettingsList`, and `CancellableLoader` with the small API the shared code calls.
+
+All views are transient and share one rounded frame (`src/ui/frame.ts`) with the title set into the top border. OMP draws extension overlays the full terminal width, so `openOverlay()` centres the frame at 72% of the terminal, between 52 and 100 columns, so prompt text stays readable. Generation shows **Chisel · working**; review shows **Fresh off the Chisel**; replacement shows **Chiseled draft ready**. Escape reaches the focused component, aborts the provider stream, and resolves the custom UI call without changing the editor.
 
 ## Grounding context
 
@@ -73,7 +75,7 @@ OMP's source-loaded extension graph and bundled host currently keep separate cus
 
 ## Host boundary
 
-`src/host.ts` is the only source file that differs from the native Pi build on the `pi` branch. It re-exports the host packages used by shared code and implements the host-specific pieces: session entries, system prompt text, token estimation, request context shape, select-list theme, loader construction, line truncation, and the optimizer model call. Every other file under `src/` must stay byte-identical across branches.
+`src/host.ts` (and, on `main`, its widget layer `src/host-tui.ts`) are the only source files that differ from the native Pi build on the `pi` branch. `host.ts` re-exports the host packages used by shared code and implements the host-specific pieces: session entries, system prompt text, token estimation, request context shape, overlay opening and sizing, select-list theme, loader construction, line truncation, and the optimizer model call. Every other file under `src/` must stay byte-identical across branches.
 
 ## Review, inspection, and revision state
 

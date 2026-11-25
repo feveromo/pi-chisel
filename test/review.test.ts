@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import type { Theme } from "@oh-my-pi/pi-coding-agent";
 import {
 	getKeybindings,
 	KeybindingsManager,
 	setKeybindings,
-	type TUI,
-	TUI_KEYBINDINGS,
-} from "@oh-my-pi/pi-tui";
+} from "@oh-my-pi/pi-coding-agent";
+import type { Theme, TUI } from "../src/host.ts";
 
 import { PromptReviewComponent } from "../src/ui/review.ts";
 
@@ -43,7 +41,7 @@ afterEach(() => setKeybindings(defaultKeybindings));
 describe("prompt review", () => {
 	it("follows remapped host selection keys and shows them in hints", () => {
 		setKeybindings(
-			new KeybindingsManager(TUI_KEYBINDINGS, {
+			KeybindingsManager.inMemory({
 				"tui.select.cancel": "ctrl+g",
 				"tui.select.confirm": "ctrl+o",
 			}),
