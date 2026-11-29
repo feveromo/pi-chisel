@@ -168,9 +168,17 @@ def decoded() -> str:
     return output.decode("utf-8", errors="replace")
 
 
+def visible() -> str:
+    """The output without escape sequences: styled runs read as the text on screen."""
+    text = decoded()
+    # OSC, DCS, APC, PM and SOS strings end at their first BEL or ST, never later.
+    text = re.sub(r"\x1b[\]P_^X][^\x07\x1b]*(?:\x07|\x1b\\)", "", text)
+    return re.sub(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|[@-_])", "", text)
+
+
 def wait_for(text: str, timeout: float = 8.0) -> None:
     deadline = time.monotonic() + timeout
-    while text not in decoded():
+    while text not in visible():
         if process.poll() is not None:
             fail(f"Pi exited before rendering {text!r}")
         if time.monotonic() >= deadline:
@@ -184,10 +192,7 @@ def send(data: bytes) -> None:
 
 
 def plain_tail() -> str:
-    text = decoded()
-    text = re.sub(r"\x1b\][^\x07]*(?:\x07|\x1b\\)", "", text)
-    text = re.sub(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|[@-_])", "", text)
-    return text[-10_000:]
+    return visible()[-10_000:]
 
 
 def fail(message: str) -> None:
