@@ -9,15 +9,19 @@ import {
 	Text,
 	type Theme,
 	type TUI,
+	truncateLine,
 } from "../host.ts";
-import { FramedContainer, sanitizeInline } from "./frame.ts";
-import { keyHint, matchesBinding } from "./keys.ts";
+import { FramedContainer, HintBar, sanitizeInline } from "./frame.ts";
+import { bindingKey, bindingLabel, matchesBinding } from "./keys.ts";
+import type { Sheet, SheetEvent, SheetView } from "./sheet.ts";
 
 export type ModelPickerResult =
 	| { kind: "current" }
 	| { kind: "pinned"; model: Model<Api> };
 
 interface PickerEntry {
+	/** Unique among the entries: what a native list names it by. */
+	id: string;
 	result: ModelPickerResult;
 	label: string;
 	description: string;
@@ -25,7 +29,10 @@ interface PickerEntry {
 	selected: boolean;
 }
 
-export class OptimizerModelPicker extends FramedContainer implements Focusable {
+export class OptimizerModelPicker
+	extends FramedContainer
+	implements Focusable, SheetView
+{
 	readonly width = 82;
 	private readonly searchInput = new Input();
 	private readonly listContainer = new Container();
@@ -57,6 +64,7 @@ export class OptimizerModelPicker extends FramedContainer implements Focusable {
 			: "No chat model is currently selected";
 		this.allEntries = [
 			{
+				id: "current",
 				result: { kind: "current" },
 				label: "Use current chat model",
 				description: currentDescription,
@@ -67,7 +75,8 @@ export class OptimizerModelPicker extends FramedContainer implements Focusable {
 				.sort((a, b) =>
 					`${a.provider}/${a.id}`.localeCompare(`${b.provider}/${b.id}`),
 				)
-				.map((model) => ({
+				.map((model, index) => ({
+					id: `model-${index}`,
 					result: { kind: "pinned" as const, model },
 					label: `${sanitizeInline(model.provider)}/${sanitizeInline(model.id)}`,
 					description: sanitizeInline(model.name),
@@ -89,7 +98,7 @@ export class OptimizerModelPicker extends FramedContainer implements Focusable {
 			new Text(
 				theme.fg(
 					"muted",
-					"Choose the model Chisel uses. Your chat model stays put.",
+					"Choose the model Chisel uses. Your chat model stays put. Type to filter.",
 				),
 				0,
 				0,
@@ -101,14 +110,14 @@ export class OptimizerModelPicker extends FramedContainer implements Focusable {
 		this.addChild(this.listContainer);
 		this.addChild(new Spacer(1));
 		this.addChild(
-			new Text(
-				theme.fg(
-					"dim",
-					`Type to search · ${keyHint("tui.select.confirm", "select")} · ${keyHint("tui.select.cancel", "close")}`,
-				),
-				0,
-				0,
-			),
+			new HintBar(theme, [
+				{
+					key: `${bindingLabel("tui.select.up")}${bindingLabel("tui.select.down")}`,
+					label: "navigate",
+				},
+				{ key: bindingLabel("tui.select.confirm"), label: "select" },
+				{ key: bindingLabel("tui.select.cancel"), label: "close" },
+			]),
 		);
 		this.updateList();
 	}
@@ -149,6 +158,85 @@ export class OptimizerModelPicker extends FramedContainer implements Focusable {
 		this.tui.requestRender();
 	}
 
+	describe(): Sheet {
+		const confirm = bindingKey("tui.select.confirm");
+		const cancel = bindingKey("tui.select.cancel");
+		const current = this.filteredEntries[this.selectedIndex];
+		return {
+			title: "✦ Chisel",
+			subtitle: "model",
+			size: "md",
+			scrollKeys: "none",
+			blocks: [
+				{
+					kind: "line",
+					key: "intro",
+					spans: [
+						{
+							text: "Choose the model Chisel uses. Your chat model stays put.",
+							tone: "muted",
+						},
+					],
+				},
+				{
+					kind: "search",
+					key: "search",
+					query: sanitizeInline(this.searchInput.getValue()),
+					placeholder: "Type to search models",
+				},
+				{
+					kind: "list",
+					key: "models",
+					items: this.filteredEntries.map((entry) => ({
+						id: entry.id,
+						label: entry.label,
+						detail: entry.description,
+						...(entry.selected ? { value: "✓ in use" } : {}),
+					})),
+					...(current ? { selected: current.id } : {}),
+					empty: "No matching authenticated models",
+					rows: 10,
+				},
+			],
+			actions: [
+				{
+					id: "cancel",
+					label: "Close",
+					...(cancel ? { key: cancel } : {}),
+					variant: "quiet",
+				},
+				{
+					id: "confirm",
+					label: "Select",
+					...(confirm ? { key: confirm } : {}),
+					variant: "primary",
+				},
+			],
+		};
+	}
+
+	act(event: SheetEvent): void {
+		if (event.type === "action") {
+			if (event.id === "cancel") this.done(undefined);
+			else if (event.id === "confirm") {
+				const entry = this.filteredEntries[this.selectedIndex];
+				if (entry) this.done(entry.result);
+			}
+			return;
+		}
+		const index = this.filteredEntries.findIndex(
+			(entry) => entry.id === event.item,
+		);
+		const entry = this.filteredEntries[index];
+		if (event.block !== "models" || !entry) return;
+		if (event.type === "activate") {
+			this.done(entry.result);
+			return;
+		}
+		this.selectedIndex = index;
+		this.updateList();
+	}
+
 	private updateList(): void {
 		this.listContainer.clear();
 		const maxVisible = 10;
@@ -165,15 +253,24 @@ export class OptimizerModelPicker extends FramedContainer implements Focusable {
 			const entry = this.filteredEntries[index];
 			if (!entry) continue;
 			const active = index === this.selectedIndex;
-			const prefix = active ? this.theme.fg("accent", "→ ") : "  ";
-			const label = active
-				? this.theme.fg("accent", entry.label)
-				: this.theme.fg("text", entry.label);
-			const pinned = entry.selected ? this.theme.fg("success", " ✓") : "";
-			this.listContainer.addChild(new Text(`${prefix}${label}${pinned}`, 0, 0));
+			const theme = this.theme;
+			// One row per model, cut to the width; the active one's details hang below it.
+			this.listContainer.addChild({
+				render: (width: number) => {
+					const mark = entry.selected ? " ✓" : "";
+					const label = truncateLine(
+						entry.label,
+						Math.max(1, width - 2 - mark.length),
+					);
+					return [
+						`${active ? theme.fg("accent", "→ ") : "  "}${theme.fg(active ? "accent" : "text", label)}${theme.fg("success", mark)}`,
+					];
+				},
+				invalidate: () => {},
+			});
 			if (active)
 				this.listContainer.addChild(
-					new Text(this.theme.fg("muted", `    ${entry.description}`), 0, 0),
+					new Text(this.theme.fg("muted", entry.description), 4, 0),
 				);
 		}
 

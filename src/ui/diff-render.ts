@@ -99,18 +99,26 @@ export function promptDiffHunks(diff: PromptDiff): PromptDiff[] {
 	return hunks;
 }
 
+/**
+ * The diff as rows, one titled block per changed passage. `focus` marks the
+ * passage the change keys last moved to.
+ */
 export function renderPromptDiffView(
 	diff: PromptDiff,
 	theme: Theme,
 	width: number,
+	focus = -1,
 ): { rows: string[]; changeOffsets: number[] } {
 	const hunks = promptDiffHunks(diff);
 	const rows: string[] = [];
 	const changeOffsets: number[] = [];
 	for (const [index, hunk] of hunks.entries()) {
 		changeOffsets.push(rows.length);
+		const label = `Change ${index + 1}/${hunks.length}`;
 		rows.push(
-			theme.fg("accent", `Change ${index + 1}/${hunks.length}`),
+			index === focus
+				? theme.fg("accent", theme.bold(`▸ ${label}`))
+				: theme.fg("accent", label),
 			...renderHunkRows(hunk, theme, width),
 			"",
 		);

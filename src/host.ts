@@ -1,8 +1,9 @@
 // Host boundary for the native Pi build (branch `pi`).
 //
 // Every other file in src/ is shared byte-for-byte with the OMP build on
-// `main`. Keep host package imports and host-specific behavior in this file so
-// shared changes can be copied between branches unchanged.
+// `main`, which adds host-tui.ts and host-native.ts of its own. Keep host
+// package imports and host-specific behavior in this file so shared changes
+// can be copied between branches unchanged.
 import {
 	type Api,
 	type AssistantMessageEventStream,
@@ -20,6 +21,8 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import {
 	CancellableLoader,
+	type Component,
+	type KeybindingsConfig,
 	type SelectListTheme,
 	type TUI,
 	truncateToWidth,
@@ -111,6 +114,54 @@ export function selectListTheme(theme: Theme): SelectListTheme {
 		scrollInfo: (text) => theme.fg("dim", text),
 		noMatch: (text) => theme.fg("warning", text),
 	};
+}
+
+/** The host keymap as an overlay sees it. */
+export interface OverlayKeybindings {
+	/** Every action's effective chords, user overrides applied. */
+	resolvedBindings(): KeybindingsConfig;
+}
+
+export type OverlayFactory<T> = (
+	tui: TUI,
+	theme: Theme,
+	keybindings: OverlayKeybindings,
+	done: (result: T) => void,
+) => Component & { dispose?(): void };
+
+/** Wider overlays make prompt text harder to read, not easier. */
+const OVERLAY_MAX_COLUMNS = 100;
+
+/**
+ * Show one of Chisel's views over the transcript with keyboard focus,
+ * resolving with what it passes to `done`. Pi draws every overlay as terminal
+ * rows, at 72% of the terminal as each overlay opens, capped for readability.
+ */
+export function openOverlay<T>(
+	ctx: Pick<ExtensionContext, "ui">,
+	factory: OverlayFactory<T>,
+): Promise<T> {
+	return ctx.ui.custom<T>(
+		(tui, theme, keybindings, done) =>
+			factory(
+				tui,
+				theme,
+				{ resolvedBindings: () => keybindings.getResolvedBindings() },
+				done,
+			),
+		{
+			overlay: true,
+			overlayOptions: () => ({
+				width: Math.min(
+					OVERLAY_MAX_COLUMNS,
+					Math.floor((process.stdout.columns || 120) * 0.72),
+				),
+				minWidth: 52,
+				maxHeight: "84%" as const,
+				margin: 1,
+			}),
+		},
+	);
 }
 
 export function createProgressLoader(

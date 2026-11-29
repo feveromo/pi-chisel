@@ -1,4 +1,5 @@
 import {
+	type Component,
 	Container,
 	type Theme,
 	truncateLine,
@@ -31,6 +32,53 @@ export function sanitizeInline(text: string): string {
 export function wrapPlainText(text: string, width: number): string[] {
 	const safe = sanitizeForDisplay(text);
 	return wrapTextWithAnsi(safe, Math.max(1, width));
+}
+
+/** One key hint, such as `enter use this`. */
+export interface Hint {
+	key: string;
+	label: string;
+}
+
+/**
+ * Key hints packed into rows of `width`, breaking only between hints; a hint
+ * wider than a row wraps on its own.
+ */
+export function hintRows(
+	theme: Theme,
+	hints: readonly Hint[],
+	width: number,
+): string[] {
+	const room = Math.max(1, width);
+	const rows: string[] = [];
+	let row = "";
+	for (const hint of hints) {
+		const piece = `${theme.fg("accent", sanitizeInline(hint.key))} ${theme.fg("muted", sanitizeInline(hint.label))}`;
+		if (row && visibleWidth(row) + 2 + visibleWidth(piece) <= room)
+			row += `  ${piece}`;
+		else {
+			if (row) rows.push(row);
+			row = piece;
+		}
+	}
+	if (row) rows.push(row);
+	return rows.flatMap((line) =>
+		visibleWidth(line) > room ? wrapTextWithAnsi(line, room) : [line],
+	);
+}
+
+/** A row of key hints that rewraps to the width it is drawn at. */
+export class HintBar implements Component {
+	constructor(
+		private readonly theme: Theme,
+		private readonly hints: readonly Hint[],
+	) {}
+
+	render(width: number): string[] {
+		return hintRows(this.theme, this.hints, width);
+	}
+
+	invalidate(): void {}
 }
 
 export interface FrameLabels {

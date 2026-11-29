@@ -9,7 +9,7 @@ import {
 	groundingBudget,
 	type OptimizationGrounding,
 } from "./grounding.ts";
-import type { ExtensionContext } from "./host.ts";
+import { type ExtensionContext, openOverlay } from "./host.ts";
 import {
 	friendlyOptimizationError,
 	OPTIMIZER_REQUEST_TIMEOUT_MS,
@@ -24,7 +24,6 @@ import {
 } from "./model-selection.ts";
 import {
 	type InvocationHandle,
-	PROMPT_OVERLAY,
 	showChoice,
 	showContextInspector,
 	showReview,
@@ -281,7 +280,7 @@ async function generatePrompt(
 	invocation.requestController = requestController;
 	let timedOut = false;
 	try {
-		return await ctx.ui.custom<GenerationOutcome>((tui, theme, _keys, done) => {
+		return await openOverlay<GenerationOutcome>(ctx, (tui, theme, _, done) => {
 			let settled = false;
 			const finish = (outcome: GenerationOutcome) => {
 				if (!settled) {
@@ -348,7 +347,7 @@ async function generatePrompt(
 				})
 				.finally(() => clearTimeout(timeout));
 			return loader;
-		}, PROMPT_OVERLAY);
+		});
 	} finally {
 		requestController.abort();
 		if (invocation.requestController === requestController)

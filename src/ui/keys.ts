@@ -25,13 +25,14 @@ export function matchesBinding(data: string, binding: SelectBinding): boolean {
 	return getKeybindings().matches(data, binding);
 }
 
-/** Short label for the first key currently bound to a selection action. */
-export function bindingLabel(binding: SelectBinding): string {
-	const key = getKeybindings().getKeys(binding)[0];
-	if (!key) return "unbound";
-	return KEY_LABELS[key.toLowerCase()] ?? key;
+/** The first key id bound to a selection action (`enter`, `escape`), if any. */
+export function bindingKey(binding: SelectBinding): string | undefined {
+	return getKeybindings().getKeys(binding)[0];
 }
 
-export function keyHint(binding: SelectBinding, description: string): string {
-	return `${bindingLabel(binding)} ${description}`;
+/** Short label for the first key currently bound to a selection action. */
+export function bindingLabel(binding: SelectBinding): string {
+	const key = bindingKey(binding);
+	if (!key) return "unbound";
+	return KEY_LABELS[key.toLowerCase()] ?? key;
 }

@@ -1,9 +1,10 @@
 import type { OptimizerConfig, OptimizerModelPreference } from "./config.ts";
-import type {
-	Api,
-	ExtensionCommandContext,
-	ExtensionContext,
-	Model,
+import {
+	type Api,
+	type ExtensionCommandContext,
+	type ExtensionContext,
+	type Model,
+	openOverlay,
 } from "./host.ts";
 import {
 	modelReference,
@@ -32,23 +33,6 @@ export interface InvocationHandle {
 	dismiss: (() => void) | undefined;
 }
 
-/** Wider overlays make prompt text harder to read, not easier. */
-const OVERLAY_MAX_COLUMNS = 100;
-
-export const PROMPT_OVERLAY = {
-	overlay: true,
-	// Resolved as each overlay opens: 72% of the terminal, capped for readability.
-	overlayOptions: () => ({
-		width: Math.min(
-			OVERLAY_MAX_COLUMNS,
-			Math.floor((process.stdout.columns || 120) * 0.72),
-		),
-		minWidth: 52,
-		maxHeight: "84%" as const,
-		margin: 1,
-	}),
-};
-
 export async function showChoice(
 	ctx: ExtensionContext,
 	title: string,
@@ -58,7 +42,8 @@ export async function showChoice(
 	escapeLabel = "cancel",
 ): Promise<string | undefined> {
 	try {
-		return await ctx.ui.custom<string | undefined>(
+		return await openOverlay<string | undefined>(
+			ctx,
 			(tui, theme, _keybindings, done) => {
 				let settled = false;
 				const finish = (value: string | undefined) => {
@@ -77,7 +62,6 @@ export async function showChoice(
 					escapeLabel,
 				);
 			},
-			PROMPT_OVERLAY,
 		);
 	} finally {
 		if (invocation) invocation.dismiss = undefined;
@@ -113,7 +97,8 @@ export async function showReview(
 	warning?: string,
 ): Promise<ReviewAction> {
 	try {
-		return await ctx.ui.custom<ReviewAction>(
+		return await openOverlay<ReviewAction>(
+			ctx,
 			(tui, theme, _keybindings, done) => {
 				let settled = false;
 				const finish = (action: ReviewAction) => {
@@ -136,7 +121,6 @@ export async function showReview(
 					onAction: finish,
 				});
 			},
-			PROMPT_OVERLAY,
 		);
 	} finally {
 		invocation.dismiss = undefined;
@@ -149,12 +133,12 @@ export async function showContextInspector(
 	options: Omit<ContextInspectorOptions, "onDone">,
 ): Promise<ContextSource[] | undefined> {
 	try {
-		return await ctx.ui.custom<ContextSource[] | undefined>(
+		return await openOverlay<ContextSource[] | undefined>(
+			ctx,
 			(tui, theme, _keys, done) => {
 				invocation.dismiss = () => done(undefined);
 				return new ContextInspector(tui, theme, { ...options, onDone: done });
 			},
-			PROMPT_OVERLAY,
 		);
 	} finally {
 		invocation.dismiss = undefined;
@@ -168,7 +152,8 @@ export async function showModelPicker(
 ): Promise<ModelPickerResult | undefined> {
 	const available = ctx.modelRegistry.getAvailable();
 	try {
-		return await ctx.ui.custom<ModelPickerResult | undefined>(
+		return await openOverlay<ModelPickerResult | undefined>(
+			ctx,
 			(tui, theme, _keybindings, done) => {
 				let settled = false;
 				const finish = (selection: ModelPickerResult | undefined) => {
@@ -186,7 +171,6 @@ export async function showModelPicker(
 					finish,
 				);
 			},
-			PROMPT_OVERLAY,
 		);
 	} finally {
 		if (invocation) invocation.dismiss = undefined;
@@ -197,7 +181,8 @@ export async function showSettingsOverlay(
 	ctx: ExtensionCommandContext,
 	config: OptimizerConfig,
 ): Promise<SettingsResult | undefined> {
-	return ctx.ui.custom<SettingsResult | undefined>(
+	return openOverlay<SettingsResult | undefined>(
+		ctx,
 		(tui, theme, keybindings, done) => {
 			let modelLabel = "current chat model";
 			if (config.model)
@@ -208,11 +193,10 @@ export async function showSettingsOverlay(
 				theme,
 				config,
 				modelLabel,
-				keybindings.getResolvedBindings(),
+				keybindings.resolvedBindings(),
 				done,
 			);
 		},
-		PROMPT_OVERLAY,
 	);
 }
 
