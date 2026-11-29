@@ -1,6 +1,6 @@
 {
 	"name": "omp-chisel",
-	"version": "0.2.2",
+	"version": "0.3.0",
 	"description": "Turn rough drafts into clear prompts in OMP: review, compare, and refine before replacing your editor text. Never auto-submits.",
 	"license": "MIT",
 	"author": "feveromo",
