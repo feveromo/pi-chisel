@@ -185,7 +185,7 @@ npm run validate
 
 ### OMP build
 
-You need Bun 1.3.14 or newer, npm, OMP 19.2.0, and Python 3.
+You need Bun 1.4.4 or newer, npm, OMP 19.2.0, and Python 3.
 
 ```bash
 git clone https://github.com/feveromo/pi-chisel.git
