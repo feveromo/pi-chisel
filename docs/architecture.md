@@ -1,6 +1,6 @@
 # Native Pi architecture
 
-Pi Chisel's native Pi integration is tested against `@earendil-works/pi-coding-agent` **0.87.1**. References name files and symbols rather than line numbers so they survive Pi releases. Source paths are relative to the installed Pi package unless another package is named.
+Pi Chisel's native Pi integration is tested against `@earendil-works/pi-coding-agent` **1.7.0**. References name files and symbols rather than line numbers so they survive Pi releases. Source paths are relative to the installed Pi package unless another package is named.
 
 ## Extension lifecycle and discovery
 

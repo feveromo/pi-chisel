@@ -16,7 +16,7 @@ Chisel adds a little context from your project and conversation so the rewrite c
 
 ### Pi
 
-You need Pi 0.87.1 or newer (tested on 0.87.1) and a model set up with `/login` or `/model`.
+You need Pi 0.87.1 or newer (tested on 1.7.0) and a model set up with `/login` or `/model`.
 
 ```bash
 pi install npm:pi-chisel
@@ -28,7 +28,7 @@ To install from Git instead, use `pi install git:github.com/feveromo/pi-chisel@p
 
 ### OMP
 
-A separate build for [OMP](https://omp.sh) (oh-my-pi) lives on the `main` branch and is published as `omp-chisel`. It's tested on OMP 18.4.0; later versions may work but aren't tested. Set up a model with `/login` or `/model`, then:
+A separate build for [OMP](https://omp.sh) (oh-my-pi) lives on the `main` branch and is published as `omp-chisel`. It's tested on OMP 19.2.0; later versions may work but aren't tested. Set up a model with `/login` or `/model`, then:
 
 ```bash
 omp plugin install omp-chisel
@@ -167,7 +167,7 @@ Chisel doesn't store drafts, context, responses, or credentials, and it has no t
 
 ## Development
 
-The Pi and OMP builds live on separate branches, `pi` and `main`, because they compile against different host APIs. Everything host-specific is in `src/host.ts`, and the rest of `src/` is identical on both branches. Make a shared change on one branch, copy it to the other, and check that `git diff main pi -- src ':!src/host.ts'` prints nothing. Tests, fixtures, and packaging are per-branch.
+The Pi and OMP builds live on separate branches, `pi` and `main`, because they compile against different host APIs. Everything host-specific is in `src/host.ts` (plus `src/host-tui.ts` and `src/host-native.ts` on `main`), and the rest of `src/` is identical on both branches. Make a shared change on one branch, copy it to the other, and check that `git diff main pi -- src ':!src/host.ts' ':!src/host-tui.ts' ':!src/host-native.ts'` prints nothing. Tests, fixtures, and packaging are per-branch.
 
 ### Pi build
 
@@ -185,7 +185,7 @@ npm run validate
 
 ### OMP build
 
-You need Bun 1.3.14 or newer, npm, OMP 18.4.0, and Python 3.
+You need Bun 1.3.14 or newer, npm, OMP 19.2.0, and Python 3.
 
 ```bash
 git clone https://github.com/feveromo/pi-chisel.git
