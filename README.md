@@ -16,7 +16,7 @@ Chisel adds a little context from your project and conversation so the rewrite c
 
 ### Pi
 
-You need Pi 0.87.1 or newer (tested on 0.87.1) and a model set up with `/login` or `/model`.
+You need Pi 0.87.1 or newer (tested on 1.7.0) and a model set up with `/login` or `/model`.
 
 ```bash
 pi install npm:pi-chisel
