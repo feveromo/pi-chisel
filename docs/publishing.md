@@ -19,7 +19,7 @@ driving it through the terminal smoke test. Run `npm run smoke:configured` too
 when this checkout is linked into your own OMP.
 
 Keep the version in step with the `pi` branch while `src/` matches it
-(`git diff main pi -- src ':!src/host.ts'` prints nothing), so both packages
+(`git diff main pi -- src ':!src/host.ts' ':!src/host-tui.ts' ':!src/host-native.ts'` prints nothing), so both packages
 carry the same Chisel under the same number. Tag OMP releases `omp-vX.Y.Z`.
 
 ## Publish

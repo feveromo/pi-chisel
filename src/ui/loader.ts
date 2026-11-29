@@ -5,11 +5,21 @@ import {
 	type TUI,
 	visibleWidth,
 } from "../host.ts";
-import { overlayFrame, sanitizeInline, wrapPlainText } from "./frame.ts";
-import { keyHint } from "./keys.ts";
+import {
+	hintRows,
+	overlayFrame,
+	sanitizeInline,
+	wrapPlainText,
+} from "./frame.ts";
+import { bindingKey, bindingLabel } from "./keys.ts";
+import type { Sheet, SheetBlock, SheetEvent, SheetView } from "./sheet.ts";
 
-export class PromptOptimizationLoader implements Component {
+const WORKING = "Shaping a sharper prompt…";
+
+export class PromptOptimizationLoader implements Component, SheetView {
 	private readonly loader: ReturnType<typeof createProgressLoader>;
+	private message = WORKING;
+	private abortHandler: (() => void) | undefined;
 
 	constructor(
 		tui: TUI,
@@ -22,7 +32,7 @@ export class PromptOptimizationLoader implements Component {
 			tui,
 			(text) => theme.fg("accent", text),
 			(text) => theme.fg("text", text),
-			"Shaping a sharper prompt…",
+			WORKING,
 			["·", "○", "◌", "●", "◌", "○"],
 		);
 	}
@@ -32,15 +42,15 @@ export class PromptOptimizationLoader implements Component {
 	}
 
 	set onAbort(callback: (() => void) | undefined) {
+		this.abortHandler = callback;
 		if (callback) this.loader.onAbort = callback;
 		else delete this.loader.onAbort;
 	}
 
 	setProgress(characters: number): void {
-		if (characters > 0)
-			this.loader.setMessage(
-				`Shaping a sharper prompt… ${characters.toLocaleString()} chars`,
-			);
+		if (characters <= 0) return;
+		this.message = `${WORKING} ${characters.toLocaleString()} chars`;
+		this.loader.setMessage(this.message);
 	}
 
 	handleInput(data: string): void {
@@ -67,11 +77,58 @@ export class PromptOptimizationLoader implements Component {
 				...detail(`Context supplied: ${this.contextSummary}`, "muted"),
 				...(this.warning ? detail(this.warning, "warning") : []),
 				"",
-				` ${this.theme.fg("dim", keyHint("tui.select.cancel", "keep original"))}`,
+				...hintRows(
+					this.theme,
+					[{ key: bindingLabel("tui.select.cancel"), label: "keep original" }],
+					inner,
+				).map((line) => ` ${line}`),
 			],
 			true,
 			{ title: "✦ Chisel · working" },
 		);
+	}
+
+	describe(): Sheet {
+		const cancel = bindingKey("tui.select.cancel");
+		const blocks: SheetBlock[] = [
+			{ kind: "progress", key: "progress", label: this.message },
+			{
+				kind: "line",
+				key: "meta",
+				spans: [
+					{ text: sanitizeInline(this.modelRef), tone: "code" },
+					{
+						text: `  ·  ${sanitizeInline(this.contextSummary)}`,
+						tone: "muted",
+					},
+				],
+			},
+		];
+		if (this.warning)
+			blocks.push({
+				kind: "line",
+				key: "warning",
+				spans: [{ text: sanitizeInline(this.warning), tone: "warning" }],
+			});
+		return {
+			title: "✦ Chisel",
+			subtitle: "working",
+			size: "lg",
+			scrollKeys: "none",
+			blocks,
+			actions: [
+				{
+					id: "cancel",
+					label: "Keep original",
+					...(cancel ? { key: cancel } : {}),
+					variant: "quiet",
+				},
+			],
+		};
+	}
+
+	act(event: SheetEvent): void {
+		if (event.type === "action" && event.id === "cancel") this.abortHandler?.();
 	}
 
 	invalidate(): void {

@@ -206,6 +206,14 @@ export class SelectList implements Component {
 		}
 	}
 
+	getSelectedItem(): SelectItem | null {
+		return this.items[this.index] ?? null;
+	}
+
+	setSelectedIndex(index: number): void {
+		this.index = Math.max(0, Math.min(this.items.length - 1, index));
+	}
+
 	render(width: number): string[] {
 		const total = this.items.length;
 		if (total === 0) return [this.theme.noMatch(truncate("  No items", width))];
@@ -293,6 +301,17 @@ export class SettingsList implements Component {
 			item.currentValue = next;
 			this.onChange(item.id, next);
 		}
+	}
+
+	/** Move the cursor to the item with `id`. */
+	selectItem(id: string): void {
+		const index = this.items.findIndex((item) => item.id === id);
+		if (index >= 0) this.index = index;
+	}
+
+	updateValue(id: string, value: string): void {
+		const item = this.items.find((candidate) => candidate.id === id);
+		if (item) item.currentValue = value;
 	}
 
 	render(width: number): string[] {

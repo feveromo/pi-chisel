@@ -1,9 +1,10 @@
 // Host boundary for the OMP build (branch `main`).
 //
-// Every other file in src/ except host-tui.ts is shared byte-for-byte with the
-// native Pi build on `pi`. Keep host package imports and host-specific behavior
-// here (and in host-tui.ts, this build's widget layer) so shared changes can be
-// copied between branches unchanged.
+// Every other file in src/ except host-tui.ts and host-native.ts is shared
+// byte-for-byte with the native Pi build on `pi`. Keep host package imports and
+// host-specific behavior here (and in host-tui.ts, this build's widget layer,
+// and host-native.ts, its Tern sheets) so shared changes can be copied between
+// branches unchanged.
 import {
 	type Api,
 	type AssistantMessageEventStream,
@@ -20,6 +21,8 @@ import type {
 	SessionEntry,
 	ExtensionTheme as Theme,
 } from "@oh-my-pi/pi-coding-agent";
+import { signal } from "@oh-my-pi/pi-tui";
+import { nativeSheet } from "./host-native.ts";
 import {
 	CancellableLoader,
 	type Component,
@@ -131,10 +134,12 @@ const OVERLAY_MAX_COLUMNS = 100;
 const OVERLAY_MIN_COLUMNS = 52;
 
 /**
- * Show one of Chisel's framed views over the transcript with keyboard focus,
- * resolving with what it passes to `done`. OMP draws extension overlays the
- * full terminal width, so the frame is centred at 72% of the terminal, capped
- * for readability.
+ * Show one of Chisel's views over the transcript with keyboard focus,
+ * resolving with what it passes to `done`. Where OMP draws natively (Tern), a
+ * view that describes itself is drawn as a native sheet (host-native.ts).
+ * Otherwise it paints terminal rows: OMP draws extension overlays the full
+ * terminal width, so the frame is centred at 72% of the terminal, capped for
+ * readability.
  */
 export function openOverlay<T>(
 	ctx: Pick<ExtensionContext, "ui">,
@@ -142,8 +147,12 @@ export function openOverlay<T>(
 ): Promise<T> {
 	return ctx.ui.custom<T>(
 		(ui, theme, keybindings, done) => {
+			const revision = signal(0);
 			const tui: TUI = {
-				requestRender: () => ui.requestRender(),
+				requestRender: () => {
+					revision.update((n) => n + 1);
+					ui.requestRender();
+				},
 				terminal: {
 					get rows() {
 						return ui.size().rows;
@@ -153,8 +162,18 @@ export function openOverlay<T>(
 					},
 				},
 			};
-			const view = factory(tui, theme, keybindings, done);
+			// A native sheet has no rows object for OMP to dispose: release the view as it closes.
+			let native = false;
+			const view = factory(tui, theme, keybindings, (result) => {
+				if (native) view.dispose?.();
+				done(result);
+			});
 			if ("focused" in view) (view as Component & Focusable).focused = true;
+			const sheet = nativeSheet(view, revision);
+			if (sheet) {
+				native = true;
+				return sheet;
+			}
 			return {
 				render(width: number): string[] {
 					const frame = Math.min(

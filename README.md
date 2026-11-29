@@ -167,7 +167,7 @@ Chisel doesn't store drafts, context, responses, or credentials, and it has no t
 
 ## Development
 
-The Pi and OMP builds live on separate branches, `pi` and `main`, because they compile against different host APIs. Everything host-specific is in `src/host.ts` (plus `src/host-tui.ts` on `main`), and the rest of `src/` is identical on both branches. Make a shared change on one branch, copy it to the other, and check that `git diff main pi -- src ':!src/host.ts' ':!src/host-tui.ts'` prints nothing. Tests, fixtures, and packaging are per-branch.
+The Pi and OMP builds live on separate branches, `pi` and `main`, because they compile against different host APIs. Everything host-specific is in `src/host.ts` (plus `src/host-tui.ts` and `src/host-native.ts` on `main`), and the rest of `src/` is identical on both branches. Make a shared change on one branch, copy it to the other, and check that `git diff main pi -- src ':!src/host.ts' ':!src/host-tui.ts' ':!src/host-native.ts'` prints nothing. Tests, fixtures, and packaging are per-branch.
 
 ### Pi build
 

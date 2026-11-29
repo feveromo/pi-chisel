@@ -120,17 +120,17 @@ describe("prompt review", () => {
 
 	it("exposes and scrolls every row of a long review", () => {
 		const optimized = Array.from(
-			{ length: 30 },
+			{ length: 50 },
 			(_, index) => `optimized line ${index + 1}`,
 		).join("\n");
 		const { component } = createReview("old", optimized);
 
 		// The scroll position sits in the bottom border.
 		const bottom = () => component.render(82).at(-1) ?? "";
-		expect(bottom()).toMatch(/^╰─+ rows 1–13 of 30 · ↑↓ PgUp\/PgDn ─╯$/);
+		expect(bottom()).toMatch(/^╰─+ rows 1–20 of 50 · ↑↓ PgUp\/PgDn ─╯$/);
 		component.handleInput("\x1b[6~");
-		expect(bottom()).toContain("rows 14–26 of 30");
+		expect(bottom()).toContain("rows 21–40 of 50");
 		component.handleInput("\x1b[F");
-		expect(bottom()).toContain("rows 18–30 of 30");
+		expect(bottom()).toContain("rows 31–50 of 50");
 	});
 });

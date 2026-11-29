@@ -31,7 +31,9 @@ The shortcut captures the editor text without submitting it. The slash-command f
 
 ## Native temporary UI
 
-`ctx.ui.custom(factory, { overlay: true })` temporarily gives an extension view focus. Chisel uses OMP's overlay compositor rather than replacing the chat layout or installing a widget. Every view opens through `openOverlay()` in `src/host.ts`, which hands the shared components a `TUI` (`requestRender()` and the terminal size) and returns them to OMP as a `{ render, handleInput, dispose }` rows object.
+`ctx.ui.custom(factory, { overlay: true })` temporarily gives an extension view focus. Chisel uses OMP's overlay compositor rather than replacing the chat layout or installing a widget. Every view opens through `openOverlay()` in `src/host.ts`, which hands the shared components a `TUI` (`requestRender()` and the terminal size). In a plain terminal it returns them to OMP as a `{ render, handleInput, dispose }` rows object.
+
+In a Tern terminal OMP draws UI nodes natively, and a rows object would land as a terminal snippet inside Tern's own sheet: off-centre, clipped, and framed twice. So every view also describes itself as data (`describe()` and `act()`, typed in `src/ui/sheet.ts`), and `src/host-native.ts` draws that description as a native Tern sheet: tabs, lists, word-level changes, excerpts, and keyed buttons that Tern sizes, wraps, and scrolls. Keys still reach the view's `handleInput`, and clicks come back through `act()`, so both paths run the same view logic.
 
 OMP 19.2 replaced pi-tui's component library with reactive nodes, so the row widgets the shared UI uses live in `src/host-tui.ts`, built on OMP's own exports:
 
@@ -75,7 +77,7 @@ OMP's source-loaded extension graph and bundled host currently keep separate cus
 
 ## Host boundary
 
-`src/host.ts` (and, on `main`, its widget layer `src/host-tui.ts`) are the only source files that differ from the native Pi build on the `pi` branch. `host.ts` re-exports the host packages used by shared code and implements the host-specific pieces: session entries, system prompt text, token estimation, request context shape, overlay opening and sizing, select-list theme, loader construction, line truncation, and the optimizer model call. Every other file under `src/` must stay byte-identical across branches.
+`src/host.ts` (and, on `main`, its widget layer `src/host-tui.ts` and its Tern sheets in `src/host-native.ts`) are the only source files that differ from the native Pi build on the `pi` branch. `host.ts` re-exports the host packages used by shared code and implements the host-specific pieces: session entries, system prompt text, token estimation, request context shape, overlay opening and sizing, select-list theme, loader construction, line truncation, and the optimizer model call. Every other file under `src/` must stay byte-identical across branches.
 
 ## Review, inspection, and revision state
 
